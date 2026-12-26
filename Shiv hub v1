@@ -1,0 +1,556 @@
+--// SHIV HUB V1 - WindUI Interface (Glitch-Free + Auto-Activate OFF + Chat Auto ON)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local StarterGui = game:GetService("StarterGui")
+local LocalPlayer = Players.LocalPlayer
+
+local function Notify(title, text, duration)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", {
+            Title = title,
+            Text = text,
+            Duration = duration or 3
+        })
+    end)
+end
+
+local function GetGuiParent()
+    local ok, hui = pcall(function()
+        return typeof(gethui) == "function" and gethui() or nil
+    end)
+    if ok and hui then return hui end
+    local okCore, coreGui = pcall(function()
+        return game:GetService("CoreGui")
+    end)
+    if okCore and coreGui then return coreGui end
+    return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+--// TEMPORARY LOADING BAR (Only visible during load)
+local LoadingGui = nil
+local function ShowLoadingScreen()
+    pcall(function()
+        local parent = GetGuiParent()
+        local old = parent:FindFirstChild("SHIVHubLoadingGUI")
+        if old then old:Destroy() end
+
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "SHIVHubLoadingGUI"
+        gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = true
+        gui.DisplayOrder = 999999
+        gui.Parent = parent
+        LoadingGui = gui
+
+        local backdrop = Instance.new("Frame")
+        backdrop.Size = UDim2.fromScale(1, 1)
+        backdrop.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+        backdrop.BackgroundTransparency = 0.22
+        backdrop.BorderSizePixel = 0
+        backdrop.Parent = gui
+
+        local gradient = Instance.new("UIGradient")
+        gradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 12, 26)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 10, 16)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 10, 16)),
+        })
+        gradient.Rotation = 35
+        gradient.Parent = backdrop
+
+        local card = Instance.new("Frame")
+        card.AnchorPoint = Vector2.new(0.5, 0.5)
+        card.Position = UDim2.fromScale(0.5, 0.5)
+        card.Size = UDim2.fromOffset(390, 155)
+        card.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+        card.BackgroundTransparency = 0.12
+        card.BorderSizePixel = 0
+        card.Parent = backdrop
+        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 14)
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(255, 75, 75)
+        stroke.Thickness = 1.2
+        stroke.Transparency = 0.35
+        stroke.Parent = card
+
+        local titleLbl = Instance.new("TextLabel")
+        titleLbl.Position = UDim2.fromOffset(20, 18)
+        titleLbl.Size = UDim2.new(1, -40, 0, 28)
+        titleLbl.BackgroundTransparency = 1
+        titleLbl.Text = "SHIV HUB V1 👑"
+        titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        titleLbl.Font = Enum.Font.GothamBlack
+        titleLbl.TextSize = 20
+        titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+        titleLbl.Parent = card
+
+        local subLbl = Instance.new("TextLabel")
+        subLbl.Position = UDim2.fromOffset(20, 48)
+        subLbl.Size = UDim2.new(1, -40, 0, 20)
+        subLbl.BackgroundTransparency = 1
+        subLbl.Text = "HUB MADE BY SHIV"
+        subLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
+        subLbl.Font = Enum.Font.GothamBold
+        subLbl.TextSize = 13
+        subLbl.TextXAlignment = Enum.TextXAlignment.Left
+        subLbl.Parent = card
+
+        local barBg = Instance.new("Frame")
+        barBg.Position = UDim2.new(0, 20, 0, 84)
+        barBg.Size = UDim2.new(1, -40, 0, 16)
+        barBg.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+        barBg.BorderSizePixel = 0
+        barBg.Parent = card
+        Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+
+        local barFill = Instance.new("Frame")
+        barFill.Size = UDim2.new(0.08, 0, 1, 0)
+        barFill.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+        barFill.BorderSizePixel = 0
+        barFill.Parent = barBg
+        Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+
+        local barGrad = Instance.new("UIGradient")
+        barGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 55, 85)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 165, 55)),
+        })
+        barGrad.Parent = barFill
+
+        local pctLbl = Instance.new("TextLabel")
+        pctLbl.Position = UDim2.fromOffset(20, 108)
+        pctLbl.Size = UDim2.new(1, -40, 0, 20)
+        pctLbl.BackgroundTransparency = 1
+        pctLbl.Text = "Loading interface... 8%"
+        pctLbl.TextColor3 = Color3.fromRGB(205, 205, 220)
+        pctLbl.Font = Enum.Font.GothamMedium
+        pctLbl.TextSize = 12
+        pctLbl.TextXAlignment = Enum.TextXAlignment.Left
+        pctLbl.Parent = card
+
+        gui:SetAttribute("Progress", 0.08)
+        gui:GetAttributeChangedSignal("Progress"):Connect(function()
+            local p = math.clamp(tonumber(gui:GetAttribute("Progress")) or 0, 0, 1)
+            pctLbl.Text = string.format("HUB MADE BY SHIV • %d%%", math.floor(p * 100))
+            TweenService:Create(
+                barFill,
+                TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { Size = UDim2.new(p, 0, 1, 0) }
+            ):Play()
+        end)
+    end)
+end
+
+local function SetLoadingProgress(progress, labelText)
+    pcall(function()
+        if LoadingGui and LoadingGui.Parent then
+            LoadingGui:SetAttribute("Progress", progress)
+            local backdrop = LoadingGui:FindFirstChildOfClass("Frame")
+            local card = backdrop and backdrop:FindFirstChildOfClass("Frame")
+            if card and labelText then
+                for _, child in ipairs(card:GetChildren()) do
+                    if child:IsA("TextLabel") and child.Position.Y.Offset == 108 then
+                        child.Text = labelText
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function HideLoadingScreen()
+    local gui = LoadingGui
+    LoadingGui = nil
+    if not gui or not gui.Parent then return end
+    task.spawn(function()
+        pcall(function()
+            SetLoadingProgress(1, "HUB MADE BY SHIV • Ready!")
+            task.wait(0.25)
+            local backdrop = gui:FindFirstChildOfClass("Frame")
+            if backdrop then
+                local fade = TweenService:Create(
+                    backdrop,
+                    TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                    { BackgroundTransparency = 1 }
+                )
+                fade:Play()
+                for _, d in ipairs(backdrop:GetDescendants()) do
+                    if d:IsA("Frame") then
+                        TweenService:Create(d, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+                    elseif d:IsA("TextLabel") then
+                        TweenService:Create(d, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
+                    elseif d:IsA("UIStroke") then
+                        TweenService:Create(d, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+                    end
+                end
+                fade.Completed:Wait()
+            end
+            gui:Destroy()
+        end)
+    end)
+end
+
+ShowLoadingScreen()
+SetLoadingProgress(0.22, "HUB MADE BY SHIV • Fetching WindUI...")
+
+local okWind, WindUI = pcall(function()
+    return loadstring(game:HttpGet(
+        "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
+    ))()
+end)
+
+if not okWind or not WindUI then
+    HideLoadingScreen()
+    Notify("SHIV HUB V1", "Failed to load WindUI library.", 5)
+    return
+end
+
+SetLoadingProgress(0.55, "HUB MADE BY SHIV • Building window...")
+
+local Window = WindUI:CreateWindow({
+    Title = "SHIV HUB V1",
+    Icon = "crown",
+    Author = "SHIV 👑",
+    Folder = "SHIVHub",
+    Size = UDim2.fromOffset(580, 460),
+    Transparent = true,
+    Theme = "Dark",
+    Resizable = true,
+    SideBarWidth = 180,
+    ScrollBarEnabled = true,
+})
+
+--// CHAT MESSAGE HELPER (TextChatService + Legacy Chat)
+local function SendChatMessage(msg)
+    task.spawn(function()
+        pcall(function()
+            local TextChatService = game:GetService("TextChatService")
+            local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+            if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+                local channels = TextChatService:FindFirstChild("TextChannels")
+                local general = channels and (channels:FindFirstChild("RBXGeneral") or channels:FindFirstChild("General"))
+                if general and general.SendAsync then
+                    general:SendAsync(msg)
+                    return
+                end
+            end
+
+            local chatEvents = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+            local sayMessage = chatEvents and chatEvents:FindFirstChild("SayMessageRequest")
+            if sayMessage then
+                sayMessage:FireServer(msg, "All")
+            end
+        end)
+    end)
+end
+
+local LOAD_CHAT_MESSAGE = "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@🔥💢SHIV HUB V1 HAS ARRIVED 🔥💢"
+SendChatMessage(LOAD_CHAT_MESSAGE)
+
+--// GLOBAL STATE
+local TargetPlayer = nil
+local BangSpeed = 1
+local OrbitRadius = 6
+local OrbitSpeed = 3
+local WalkSpeedValue = 16
+local JumpPowerValue = 50
+local SafeVoidCFrame = nil
+local MultiFlingOldPos = nil
+local IsUnloading = false
+local MultiFlingActiveGlobal = false
+local SpectateEnabled = false
+
+local Connections = {
+    AntiFling = nil,
+    WalkingFling = nil,
+    PositionMode = nil,
+    Protection = nil,
+    Movement = nil,
+    Idled = nil,
+    CharacterAdded = nil,
+    TargetAdded = nil,
+    TargetRemoving = nil,
+}
+
+local SavedOtherCollisions = {}
+local SavedSelfCollisions = {}
+
+local Toggles = {
+    Bang = false,
+    MouthBang = false,
+    FrontBang = false,
+    Headsit = false,
+    FrontHeadsit = false,
+    Orbit = false,
+    WalkingFling = false,
+    Noclip = false,
+    FlyWalk = false,
+    AntiVoid = false,
+    AntiBangV1 = false,
+    AntiBangV2 = false,
+    AntiFling = false,
+    AntiSit = false,
+    AntiAFK = false
+}
+
+local function DisconnectConn(key)
+    local conn = Connections[key]
+    if conn then
+        pcall(function() conn:Disconnect() end)
+        Connections[key] = nil
+    end
+end
+
+local function GetPlayer(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    local q = name:lower()
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Name:lower() == q or p.DisplayName:lower() == q then
+            return p
+        end
+    end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Name:lower():sub(1, #q) == q or p.DisplayName:lower():sub(1, #q) == q then
+            return p
+        end
+    end
+    return nil
+end
+
+local function GetPlayerNames()
+    local names = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            table.insert(names, p.Name)
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+local function RestoreCollisions(map)
+    for part, orig in pairs(map) do
+        if part and part.Parent and part:IsA("BasePart") then
+            pcall(function() part.CanCollide = orig end)
+        end
+        map[part] = nil
+    end
+end
+
+local function GetActivePositionMode()
+    if Toggles.Bang then return "Back" end
+    if Toggles.MouthBang then return "Mouth" end
+    if Toggles.FrontBang then return "Front" end
+    if Toggles.Headsit then return "Headsit" end
+    if Toggles.FrontHeadsit then return "FrontHeadsit" end
+    if Toggles.Orbit then return "Orbit" end
+    return nil
+end
+
+local function IsOffensiveModeActive()
+    return GetActivePositionMode() ~= nil or Toggles.WalkingFling or MultiFlingActiveGlobal
+end
+
+local function UpdateCameraSubject()
+    local cam = Workspace.CurrentCamera
+    if not cam then return end
+    pcall(function()
+        if SpectateEnabled and TargetPlayer and TargetPlayer.Parent and TargetPlayer.Character then
+            local hum = TargetPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if hum then
+                cam.CameraSubject = hum
+                return
+            end
+        end
+        local myHum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if myHum then
+            cam.CameraSubject = myHum
+        end
+    end)
+end
+
+--// TROLL POSITION MODES
+local function UpdatePositionModeLoop()
+    local mode = GetActivePositionMode()
+    if not mode or IsUnloading then
+        DisconnectConn("PositionMode")
+        return
+    end
+    if Connections.PositionMode then return end
+
+    local phase = 0
+    Connections.PositionMode = RunService.Heartbeat:Connect(function(dt)
+        if IsUnloading or MultiFlingActiveGlobal then return end
+        local activeMode = GetActivePositionMode()
+        if not activeMode then
+            DisconnectConn("PositionMode")
+            return
+        end
+
+        local myChar = LocalPlayer.Character
+        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+
+        local targetChar = TargetPlayer and TargetPlayer.Parent and TargetPlayer.Character
+        local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        if not myRoot or not targetRoot then return end
+
+        phase += dt * (4 * math.max(0.2, BangSpeed))
+        local pulse = (math.sin(phase) + 1) * 0.5
+
+        local targetCFrame
+        if activeMode == "Back" then
+            targetCFrame = targetRoot.CFrame * CFrame.new(0, 0, 1.0 + (pulse * 2.2))
+        elseif activeMode == "Front" then
+            targetCFrame = targetRoot.CFrame * CFrame.new(0, 0, -(1.0 + (pulse * 2.2))) * CFrame.Angles(0, math.pi, 0)
+        elseif activeMode == "Mouth" then
+            local head = targetChar:FindFirstChild("Head")
+            local anchor = head and head.CFrame or (targetRoot.CFrame * CFrame.new(0, 1.5, 0))
+            targetCFrame = anchor * CFrame.new(0, -0.35, -(0.8 + (pulse * 1.4))) * CFrame.Angles(0, math.pi, 0)
+        elseif activeMode == "Headsit" then
+            if myHum then
+                myHum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+                myHum.Sit = true
+            end
+            targetCFrame = targetRoot.CFrame * CFrame.new(0, 2.2, 0.35)
+        elseif activeMode == "FrontHeadsit" then
+            if myHum then
+                myHum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+                myHum.Sit = true
+            end
+            targetCFrame = targetRoot.CFrame * CFrame.new(0, 2.2, -0.45) * CFrame.Angles(0, math.pi, 0)
+        elseif activeMode == "Orbit" then
+            local angle = os.clock() * math.max(0.5, OrbitSpeed)
+            local offset = Vector3.new(math.cos(angle) * OrbitRadius, 0.5, math.sin(angle) * OrbitRadius)
+            targetCFrame = CFrame.lookAt(targetRoot.Position + offset, targetRoot.Position)
+        end
+
+        if targetCFrame then
+            myRoot.AssemblyLinearVelocity = Vector3.zero
+            myRoot.AssemblyAngularVelocity = Vector3.zero
+            myRoot.CFrame = targetCFrame
+        end
+    end)
+end
+
+--// WALKING FLING LOOP
+local function SetWalkingFling(enabled)
+    Toggles.WalkingFling = enabled
+    if not enabled or IsUnloading then
+        DisconnectConn("WalkingFling")
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            pcall(function()
+                root.AssemblyAngularVelocity = Vector3.zero
+            end)
+        end
+        return
+    end
+    if Connections.WalkingFling then return end
+
+    Connections.WalkingFling = RunService.Heartbeat:Connect(function()
+        if not Toggles.WalkingFling or IsUnloading or MultiFlingActiveGlobal then return end
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+
+        local vel = root.AssemblyLinearVelocity
+        if vel.Magnitude > 2 then
+            root.AssemblyAngularVelocity = Vector3.new(0, 9999, 0)
+            root.AssemblyLinearVelocity = vel + Vector3.new(0, 65, 0)
+        end
+    end)
+end
+
+--// MOVEMENT LOOP
+local function UpdateMovementLoop()
+    local needsLoop = Toggles.Noclip or Toggles.FlyWalk
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+    if hum then
+        pcall(function()
+            hum.WalkSpeed = WalkSpeedValue
+            hum.UseJumpPower = true
+            hum.JumpPower = JumpPowerValue
+        end)
+    end
+
+    if not Toggles.Noclip then
+        RestoreCollisions(SavedSelfCollisions)
+    end
+
+    if not needsLoop or IsUnloading then
+        DisconnectConn("Movement")
+        return
+    end
+    if Connections.Movement then return end
+
+    Connections.Movement = RunService.Stepped:Connect(function()
+        if IsUnloading then return end
+        local myChar = LocalPlayer.Character
+        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+        if not myChar or not myRoot or not myHum then return end
+
+        if myHum.WalkSpeed ~= WalkSpeedValue then myHum.WalkSpeed = WalkSpeedValue end
+        if myHum.JumpPower ~= JumpPowerValue then
+            myHum.UseJumpPower = true
+            myHum.JumpPower = JumpPowerValue
+        end
+
+        if Toggles.Noclip then
+            for _, part in ipairs(myChar:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then
+                    if SavedSelfCollisions[part] == nil then SavedSelfCollisions[part] = true end
+                    part.CanCollide = false
+                end
+            end
+        else
+            RestoreCollisions(SavedSelfCollisions)
+        end
+
+        if Toggles.FlyWalk and not MultiFlingActiveGlobal then
+            local cam = Workspace.CurrentCamera
+            local moveDir = myHum.MoveDirection
+            if moveDir.Magnitude > 0 and cam then
+                local look = cam.CFrame.LookVector
+                local vert = (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)
+                    - (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
+                local dir = (moveDir + Vector3.new(0, look.Y * 0.35 + vert * 0.7, 0))
+                if dir.Magnitude > 0 then dir = dir.Unit end
+                myRoot.AssemblyLinearVelocity = dir * math.max(WalkSpeedValue, 28)
+            else
+                myRoot.AssemblyLinearVelocity = Vector3.zero
+            end
+        end
+    end)
+end
+
+--// ANTI FLING
+local function SetAntiFling(enabled)
+    Toggles.AntiFling = enabled
+    if not enabled or IsUnloading then
+        DisconnectConn("AntiFling")
+        RestoreCollisions(SavedOtherCollisions)
+        return
+    end
+    if Connections.AntiFling then return end
+
+    Connections.AntiFling = RunService.Stepped:Connect(function()
+        if not Toggles.AntiFling or IsUnloading then return end
+        local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if myRoot and not IsOffensiveModeActive() then
+            if myRoot.AssemblyAngularVelocity.Magnitude > 60 then myRoot.AssemblyAngularVelocity = Vector3.zero end
+            if myRoot.AssemblyLinearVelocity.Magnitude > 180 then myRoot.AssemblyLinearVelocity = Vector3.zero end
+        end
+
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= Loc
