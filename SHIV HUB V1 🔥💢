@@ -1,0 +1,689 @@
+--// SHIV HUB V1 - WindUI Layout (Screenshot Layout + Dedicated ANTI BANG Tab + Auto Arrival Message)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+
+local HUB_ARRIVAL_MESSAGE = string.rep("@", 90) .. "🔥💢SHIV HUB V1 HAS ARRIVED 🔥💢"
+
+local function Notify(title, text, duration)
+	pcall(function()
+		StarterGui:SetCore("SendNotification", {
+			Title = title,
+			Text = text,
+			Duration = duration or 3,
+		})
+	end)
+end
+
+local function SendHubAnnouncement(message)
+	task.spawn(function()
+		local sent = false
+
+		-- Modern TextChatService
+		pcall(function()
+			if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+				local channels = TextChatService:FindFirstChild("TextChannels")
+				local general = channels and (channels:FindFirstChild("RBXGeneral") or channels:GetChildren()[1])
+				if general and general.SendAsync then
+					general:SendAsync(message)
+					sent = true
+				end
+			end
+		end)
+
+		-- Legacy Chat Remote
+		if not sent then
+			pcall(function()
+				local chatEvents = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+				local sayMsg = chatEvents and chatEvents:FindFirstChild("SayMessageRequest")
+				if sayMsg then
+					sayMsg:FireServer(message, "All")
+					sent = true
+				end
+			end)
+		end
+
+		-- Fallback: local chat / system notification if remote send isn't available
+		if not sent then
+			pcall(function()
+				StarterGui:SetCore("ChatMakeSystemMessage", {
+					Text = message,
+					Color = Color3.fromRGB(255, 85, 85),
+					Font = Enum.Font.GothamBold,
+					TextSize = 16,
+				})
+			end)
+		end
+	end)
+end
+
+local function GetGuiParent()
+	local ok, hui = pcall(function()
+		return typeof(gethui) == "function" and gethui() or nil
+	end)
+	if ok and hui then
+		return hui
+	end
+	local okCore, coreGui = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if okCore and coreGui then
+		return coreGui
+	end
+	return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+--// SPAMMER 1 LIST
+local Spammer1List = {
+	{ Title = "AYANUU PREMIUM SPAMMER", Desc = "Execute Spammer script 1", Url = "https://raw.githubusercontent.com/ayanjaveed503-a11y/AYAN-SPAM/refs/heads/main/AYANUU%20OG%20SPAMMER.lua" },
+	{ Title = "BUNNY SPAMMER", Desc = "Execute Spammer script 2", Url = "https://raw.githubusercontent.com/ayanjaveed503-a11y/AYAN-SPAM/refs/heads/main/BUNNY%20SPAMMER2.lua" },
+	{ Title = "TALHA SPAMMER", Desc = "Execute Spammer script 3", Url = "https://raw.githubusercontent.com/ayanjaveed503-a11y/AYAN-SPAM/refs/heads/main/TALHA%20SPAMMER.lua" },
+	{ Title = "MEHDI SPAMMER", Desc = "Execute Spammer script 4", Url = "https://raw.githubusercontent.com/ayanjaveed503-a11y/EVERYONE-SCRIPT/refs/heads/main/MEHDI%20SPAM.txt" },
+	{ Title = "ARHAN SPAMMER", Desc = "Execute Spammer script 5", Url = "https://raw.githubusercontent.com/ayanjaveed503-a11y/EVERYONE-SCRIPT/refs/heads/main/ARHAN%20SPAM.txt" },
+	{ Title = "SAMRAT SPAMMER", Desc = "Execute Spammer script 6", Url = "https://raw.githubusercontent.com/ayanjaveed503-a11y/EVERYONE-SCRIPT/refs/heads/main/SAMRAT%20SPAM.txt" },
+}
+
+--// EXTERNAL SCRIPT SLOTS
+local ExternalScripts = {
+	ShivSpammer = "https://raw.githubusercontent.com/ayanjaveed503-a11y/EVERYONE-SCRIPT/refs/heads/main/SHIV%20SPAMMER%20LOADING.lua",
+	GazeEmotes = "https://scriptblox.com/raw/Universal-Script-Gaze-Emotes-Continued-230011",
+	MonkzVoidLagger = "https://protect.blackair.dev/api/v1/load/47e01ea9-3190-4026-a59d-680bf86a3ca3",
+	KillerAntiBang = "https://scriptblox.com/raw/Universal-Script-tarekscripter-anti-bang-KILL-HIM-208556",
+	CryraxAntiBang = "https://scriptblox.com/raw/Universal-Script-CYRAX-VOID-WALKER-V4-225678",
+}
+
+local RunningSlots = {}
+
+local function FetchSource(url)
+	local ok, body = pcall(function()
+		return game:HttpGet(url)
+	end)
+	if ok and type(body) == "string" and body ~= "" then
+		return true, body
+	end
+
+	local req = (typeof(http_request) == "function" and http_request)
+		or (typeof(request) == "function" and request)
+		or (syn and typeof(syn.request) == "function" and syn.request)
+
+	if req then
+		local rOk, res = pcall(function()
+			return req({ Url = url, Method = "GET" })
+		end)
+		if rOk and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
+			return true, res.Body
+		end
+	end
+
+	return false, tostring(body)
+end
+
+local function RunExternalSlot(label, url)
+	if type(url) ~= "string" or url == "" then
+		Notify("SHIV HUB V1", label .. " URL slot empty hai.", 3)
+		return
+	end
+	if RunningSlots[label] then
+		Notify("SHIV HUB V1", label .. " pehle se load ho raha hai.", 2)
+		return
+	end
+	RunningSlots[label] = true
+
+	task.spawn(function()
+		local okFetch, src = FetchSource(url)
+		if not okFetch then
+			RunningSlots[label] = nil
+			warn("[SHIV HUB V1] Fetch failed:", label, src)
+			Notify("SHIV HUB V1", label .. " fetch failed (console check karo).", 4)
+			return
+		end
+
+		local trimmed = src:match("^%s*(.-)%s*$")
+		if trimmed:sub(1, 1) == "<" or trimmed:sub(1, 1) == "{" then
+			RunningSlots[label] = nil
+			warn("[SHIV HUB V1] Non-Lua response:", label, trimmed:sub(1, 180))
+			Notify("SHIV HUB V1", label .. " blocked/HTML/JSON return kar raha hai.", 4)
+			return
+		end
+
+		local fn, loadErr = loadstring(src)
+		if not fn then
+			RunningSlots[label] = nil
+			warn("[SHIV HUB V1] Compile error:", label, loadErr)
+			Notify("SHIV HUB V1", label .. " compile failed.", 4)
+			return
+		end
+
+		local runOk, runErr = pcall(fn)
+		RunningSlots[label] = nil
+		if not runOk then
+			warn("[SHIV HUB V1] Runtime error:", label, runErr)
+			Notify("SHIV HUB V1", label .. " runtime error.", 4)
+		end
+	end)
+end
+
+--// LOADING SCREEN
+local LoadingGui = nil
+local LoadingPctLabel = nil
+
+local function ShowLoadingScreen()
+	pcall(function()
+		local parent = GetGuiParent()
+		local old = parent:FindFirstChild("SHIVHubLoadingGUI")
+		if old then old:Destroy() end
+
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "SHIVHubLoadingGUI"
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 999999
+		gui.Parent = parent
+		LoadingGui = gui
+
+		local backdrop = Instance.new("Frame")
+		backdrop.Size = UDim2.fromScale(1, 1)
+		backdrop.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+		backdrop.BackgroundTransparency = 0.22
+		backdrop.BorderSizePixel = 0
+		backdrop.Parent = gui
+
+		local card = Instance.new("Frame")
+		card.AnchorPoint = Vector2.new(0.5, 0.5)
+		card.Position = UDim2.fromScale(0.5, 0.5)
+		card.Size = UDim2.fromOffset(390, 145)
+		card.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+		card.BackgroundTransparency = 0.12
+		card.BorderSizePixel = 0
+		card.Parent = backdrop
+		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 14)
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(255, 75, 75)
+		stroke.Thickness = 1.2
+		stroke.Transparency = 0.35
+		stroke.Parent = card
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Position = UDim2.fromOffset(20, 18)
+		titleLbl.Size = UDim2.new(1, -40, 0, 28)
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Text = "SHIV HUB V1 👑"
+		titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		titleLbl.Font = Enum.Font.GothamBlack
+		titleLbl.TextSize = 20
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.Parent = card
+
+		local barBg = Instance.new("Frame")
+		barBg.Position = UDim2.new(0, 20, 0, 68)
+		barBg.Size = UDim2.new(1, -40, 0, 14)
+		barBg.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+		barBg.BorderSizePixel = 0
+		barBg.Parent = card
+		Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+
+		local barFill = Instance.new("Frame")
+		barFill.Size = UDim2.new(0.1, 0, 1, 0)
+		barFill.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+		barFill.BorderSizePixel = 0
+		barFill.Parent = barBg
+		Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+
+		local pctLbl = Instance.new("TextLabel")
+		pctLbl.Position = UDim2.fromOffset(20, 94)
+		pctLbl.Size = UDim2.new(1, -40, 0, 20)
+		pctLbl.BackgroundTransparency = 1
+		pctLbl.Text = "HUB MADE BY SHIV • 10%"
+		pctLbl.TextColor3 = Color3.fromRGB(205, 205, 220)
+		pctLbl.Font = Enum.Font.GothamMedium
+		pctLbl.TextSize = 12
+		pctLbl.TextXAlignment = Enum.TextXAlignment.Left
+		pctLbl.Parent = card
+		LoadingPctLabel = pctLbl
+
+		gui:SetAttribute("Progress", 0.1)
+		gui:GetAttributeChangedSignal("Progress"):Connect(function()
+			local p = math.clamp(tonumber(gui:GetAttribute("Progress")) or 0, 0, 1)
+			pctLbl.Text = string.format("HUB MADE BY SHIV • %d%%", math.floor(p * 100))
+			TweenService:Create(barFill, TweenInfo.new(0.25), { Size = UDim2.new(p, 0, 1, 0) }):Play()
+		end)
+	end)
+end
+
+local function SetLoadingProgress(p, text)
+	pcall(function()
+		if LoadingGui and LoadingGui.Parent then
+			LoadingGui:SetAttribute("Progress", p)
+			if text and LoadingPctLabel then LoadingPctLabel.Text = text end
+		end
+	end)
+end
+
+local function HideLoadingScreen()
+	local gui = LoadingGui
+	LoadingGui = nil
+	LoadingPctLabel = nil
+	if not gui or not gui.Parent then
+		local fb = GetGuiParent():FindFirstChild("SHIVHubLoadingGUI")
+		if fb then fb:Destroy() end
+		return
+	end
+	task.spawn(function()
+		pcall(function()
+			SetLoadingProgress(1, "HUB MADE BY SHIV • Ready!")
+			task.wait(0.2)
+			gui:Destroy()
+		end)
+	end)
+end
+
+ShowLoadingScreen()
+SetLoadingProgress(0.25, "HUB MADE BY SHIV • Loading WindUI...")
+
+local okWind, WindUI = pcall(function()
+	return loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+end)
+if not okWind or not WindUI then
+	HideLoadingScreen()
+	Notify("SHIV HUB V1", "Failed to load WindUI.", 5)
+	return
+end
+
+SetLoadingProgress(0.55, "HUB MADE BY SHIV • Building SHIV HUB V1...")
+
+local Window = WindUI:CreateWindow({
+	Title = "SHIV HUB V1",
+	Icon = "crown",
+	Author = "SHIV 👑",
+	Folder = "SHIVHub",
+	Size = UDim2.fromOffset(580, 420),
+	Transparent = true,
+	Theme = "Dark",
+	Resizable = true,
+	SideBarWidth = 185,
+	ScrollBarEnabled = true,
+})
+
+--// STATE
+local TargetPlayer = nil
+local MultiFlingTargets = {}
+local ActionSpeed = 1
+local OrbitRadius = 6
+local OrbitSpeed = 3
+local WalkSpeedValue = 16
+local JumpPowerValue = 50
+local FlySpeedValue = 32
+local LockSpeedJump = false
+local SafeVoidCFrame = nil
+local IsUnloading = false
+local MultiFlingActive = false
+local IsSyncingModes = false
+local ModeToggleRefs = {}
+
+local Toggles = {
+	Bang = false,
+	FrontBang = false,
+	MouthBang = false,
+	Orbit = false,
+	Fly = false,
+	Noclip = false,
+	AntiSit = false,
+	AntiVoid = false,
+	AntiAFK = false,
+	AntiBang = false,
+	AntiFling = false,
+}
+
+local Connections = {}
+local SavedSelfCollisions = {}
+local SavedOtherCollisions = {}
+local LastAntiBangPush = 0
+
+local function DisconnectConn(k)
+	if Connections[k] then
+		pcall(function() Connections[k]:Disconnect() end)
+		Connections[k] = nil
+	end
+end
+
+local function ExtractValue(v)
+	if type(v) == "table" then v = v[1] end
+	return v
+end
+
+local function GetPlayer(query)
+	query = ExtractValue(query)
+	if type(query) ~= "string" or query == "" then return nil end
+	local q = query:lower()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Name:lower() == q or p.DisplayName:lower() == q then return p end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Name:lower():sub(1, #q) == q or p.DisplayName:lower():sub(1, #q) == q then return p end
+	end
+	return nil
+end
+
+local function GetPlayerNames()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then table.insert(list, p.Name) end
+	end
+	table.sort(list)
+	return list
+end
+
+local function RestoreCollisions(map)
+	for part, orig in pairs(map) do
+		if part and part.Parent and part:IsA("BasePart") then
+			pcall(function() part.CanCollide = orig end)
+		end
+		map[part] = nil
+	end
+end
+
+local function GetActiveMode()
+	if Toggles.Bang then return "Bang" end
+	if Toggles.FrontBang then return "FrontBang" end
+	if Toggles.MouthBang then return "MouthBang" end
+	if Toggles.Orbit then return "Orbit" end
+	return nil
+end
+
+local function UpdateActionLoop()
+	local active = GetActiveMode()
+	if not active or IsUnloading then
+		DisconnectConn("Action")
+		return
+	end
+	if Connections.Action then return end
+	local phase = 0
+	Connections.Action = RunService.Heartbeat:Connect(function(dt)
+		if IsUnloading or MultiFlingActive then return end
+		local mode = GetActiveMode()
+		if not mode then DisconnectConn("Action"); return end
+		local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		local tChar = TargetPlayer and TargetPlayer.Parent and TargetPlayer.Character
+		local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+		if not myRoot or not tRoot then return end
+
+		phase += dt * (4 * math.max(0.2, ActionSpeed))
+		local pulse = (math.sin(phase) + 1) * 0.5
+		local cf
+		if mode == "Bang" then
+			cf = tRoot.CFrame * CFrame.new(0, 0, 1.0 + pulse * 2.2)
+		elseif mode == "FrontBang" then
+			cf = tRoot.CFrame * CFrame.new(0, 0, -(1.0 + pulse * 2.2)) * CFrame.Angles(0, math.pi, 0)
+		elseif mode == "MouthBang" then
+			local head = tChar:FindFirstChild("Head")
+			local anchor = head and head.CFrame or (tRoot.CFrame * CFrame.new(0, 1.5, 0))
+			cf = anchor * CFrame.new(0, -0.35, -(0.8 + pulse * 1.4)) * CFrame.Angles(0, math.pi, 0)
+		elseif mode == "Orbit" then
+			local ang = os.clock() * math.max(0.5, OrbitSpeed)
+			local off = Vector3.new(math.cos(ang) * OrbitRadius, 0.5, math.sin(ang) * OrbitRadius)
+			cf = CFrame.lookAt(tRoot.Position + off, tRoot.Position)
+		end
+		if cf then
+			myRoot.AssemblyLinearVelocity = Vector3.zero
+			myRoot.AssemblyAngularVelocity = Vector3.zero
+			myRoot.CFrame = cf
+		end
+	end)
+end
+
+local function SetActionMode(key, enabled)
+	if IsSyncingModes then return end
+	IsSyncingModes = true
+	for k in pairs(ModeToggleRefs) do
+		Toggles[k] = (k == key) and enabled or false
+		local ref = ModeToggleRefs[k]
+		if ref and ref.Set then
+			pcall(function() ref:Set(Toggles[k]) end)
+		end
+	end
+	IsSyncingModes = false
+	UpdateActionLoop()
+end
+
+local function CollectFlingTargets()
+	local targets = {}
+	local seen = {}
+	local function addPlr(plr)
+		if plr and plr ~= LocalPlayer and not seen[plr] then
+			seen[plr] = true
+			table.insert(targets, plr)
+		end
+	end
+	for _, entry in ipairs(MultiFlingTargets) do
+		addPlr(GetPlayer(entry))
+	end
+	if #targets == 0 then
+		addPlr(TargetPlayer)
+	end
+	return targets
+end
+
+local function UpdateMultiFlingLoop()
+	if not MultiFlingActive or IsUnloading then
+		DisconnectConn("MultiFling")
+		return
+	end
+	if Connections.MultiFling then return end
+	local idx = 1
+	Connections.MultiFling = RunService.Heartbeat:Connect(function()
+		if not MultiFlingActive or IsUnloading then return end
+		local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if not myRoot then return end
+		local targets = CollectFlingTargets()
+		if #targets == 0 then return end
+		local plr = targets[((idx - 1) % #targets) + 1]
+		idx += 1
+		local tRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+		if not tRoot then return end
+		myRoot.CFrame = tRoot.CFrame * CFrame.Angles(math.rad(math.random(-45, 45)), math.rad(math.random(-180, 180)), math.rad(math.random(-45, 45)))
+		myRoot.AssemblyLinearVelocity = Vector3.new(250, 220, -250)
+		myRoot.AssemblyAngularVelocity = Vector3.new(2000, 2000, 2000)
+	end)
+end
+
+local function UpdateMovementLoop()
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function()
+			hum.WalkSpeed = WalkSpeedValue
+			hum.UseJumpPower = true
+			hum.JumpPower = JumpPowerValue
+		end)
+	end
+	if not Toggles.Noclip then RestoreCollisions(SavedSelfCollisions) end
+	if not (Toggles.Noclip or Toggles.Fly or LockSpeedJump) or IsUnloading then
+		DisconnectConn("Movement")
+		return
+	end
+	if Connections.Movement then return end
+	Connections.Movement = RunService.Stepped:Connect(function()
+		if IsUnloading then return end
+		local c = LocalPlayer.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if not c or not root or not h then return end
+
+		if LockSpeedJump then
+			if h.WalkSpeed ~= WalkSpeedValue then h.WalkSpeed = WalkSpeedValue end
+			if h.JumpPower ~= JumpPowerValue then h.UseJumpPower = true; h.JumpPower = JumpPowerValue end
+		end
+		if Toggles.Noclip then
+			for _, d in ipairs(c:GetDescendants()) do
+				if d:IsA("BasePart") and d.CanCollide then
+					if SavedSelfCollisions[d] == nil then SavedSelfCollisions[d] = true end
+					d.CanCollide = false
+				end
+			end
+		else
+			RestoreCollisions(SavedSelfCollisions)
+		end
+		if Toggles.Fly then
+			local cam = Workspace.CurrentCamera
+			local move = h.MoveDirection
+			if move.Magnitude > 0 and cam then
+				local vert = (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)
+					- (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
+				local dir = (move + Vector3.new(0, cam.CFrame.LookVector.Y * 0.35 + vert * 0.7, 0))
+				if dir.Magnitude > 0 then dir = dir.Unit end
+				root.AssemblyLinearVelocity = dir * math.max(FlySpeedValue, 16)
+			else
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	end)
+end
+
+local function UpdateProtectionLoop()
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not Toggles.AntiSit and hum then
+		pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true) end)
+	end
+	if not (Toggles.AntiSit or Toggles.AntiVoid or Toggles.AntiBang or Toggles.AntiFling) or IsUnloading then
+		DisconnectConn("Protection")
+		RestoreCollisions(SavedOtherCollisions)
+		return
+	end
+	if Connections.Protection then return end
+	Connections.Protection = RunService.Heartbeat:Connect(function()
+		if IsUnloading then return end
+		local c = LocalPlayer.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if not c or not root or not h then return end
+
+		if Toggles.AntiSit then
+			if h.Sit then h.Sit = false end
+			h:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+		end
+		if Toggles.AntiVoid then
+			if root.Position.Y > -40 and root.AssemblyLinearVelocity.Y > -60 then
+				SafeVoidCFrame = root.CFrame
+			elseif root.Position.Y < -65 and SafeVoidCFrame then
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.CFrame = SafeVoidCFrame + Vector3.new(0, 4, 0)
+			end
+		end
+		if Toggles.AntiFling and not GetActiveMode() and not MultiFlingActive then
+			if root.AssemblyAngularVelocity.Magnitude > 60 then root.AssemblyAngularVelocity = Vector3.zero end
+			if root.AssemblyLinearVelocity.Magnitude > 180 then root.AssemblyLinearVelocity = Vector3.zero end
+		end
+		if Toggles.AntiBang and not GetActiveMode() and (os.clock() - LastAntiBangPush) > 0.25 then
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= LocalPlayer and plr.Character then
+					local pr = plr.Character:FindFirstChild("HumanoidRootPart")
+					if pr and (pr.Position - root.Position).Magnitude < 4.5 then
+						local push = (root.Position - pr.Position)
+						push = push.Magnitude > 0.01 and push.Unit or Vector3.new(0, 0, 1)
+						LastAntiBangPush = os.clock()
+						root.AssemblyLinearVelocity = Vector3.zero
+						root.CFrame = CFrame.new(root.Position + push * 5)
+						break
+					end
+				end
+			end
+		end
+	end)
+end
+
+local function SetAntiAFK(state)
+	Toggles.AntiAFK = state
+	DisconnectConn("Idled")
+	if not state or IsUnloading then return end
+	Connections.Idled = LocalPlayer.Idled:Connect(function()
+		pcall(function()
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new())
+		end)
+	end)
+end
+
+Connections.CharacterAdded = LocalPlayer.CharacterAdded:Connect(function()
+	SafeVoidCFrame = nil
+	table.clear(SavedSelfCollisions)
+	task.defer(function()
+		UpdateMovementLoop()
+		UpdateProtectionLoop()
+	end)
+end)
+
+local function UnloadHub()
+	if IsUnloading then return end
+	IsUnloading = true
+
+	for k in pairs(Toggles) do
+		Toggles[k] = false
+	end
+	MultiFlingActive = false
+
+	for key in pairs(Connections) do
+		DisconnectConn(key)
+	end
+
+	RestoreCollisions(SavedSelfCollisions)
+	RestoreCollisions(SavedOtherCollisions)
+
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function()
+			hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+			hum.WalkSpeed = 16
+			hum.JumpPower = 50
+		end)
+	end
+
+	HideLoadingScreen()
+	pcall(function()
+		if Window and Window.Destroy then
+			Window:Destroy()
+		end
+	end)
+
+	Notify("SHIV HUB V1", "Unloaded cleanly.", 3)
+end
+
+--// WINDUI TABS (MATCHING SCREENSHOT ORDER)
+local InfoTab = Window:Tab({ Title = "INFORMATION 🥵", Icon = "info" })
+local MoveTab = Window:Tab({ Title = "MOVEMENT 🏃", Icon = "zap" })
+local ProtTab = Window:Tab({ Title = "PROTECTION 🛡️", Icon = "shield" })
+local EmoteTab = Window:Tab({ Title = "EMOTES 💃", Icon = "sparkles" })
+local ShivSpamTab = Window:Tab({ Title = "SHIV SPAMMER", Icon = "send" })
+local NukersTab = Window:Tab({ Title = "NUKERS 🔥", Icon = "flame" })
+local AntiBangTab = Window:Tab({ Title = "ANTI BANG", Icon = "shield-alert" })
+local SpamTab = Window:Tab({ Title = "SPAMMERS", Icon = "message-square" })
+local SetTab = Window:Tab({ Title = "SETTINGS", Icon = "settings" })
+
+-- INFORMATION 🥵 (Target, Modes & Multi Fling)
+local TargetSection = InfoTab:Section({ Title = "Target & Modes" })
+local TargetDropdown = TargetSection:Dropdown({
+	Title = "Select Target",
+	Values = GetPlayerNames(),
+	Callback = function(val)
+		TargetPlayer = GetPlayer(val)
+	end,
+})
+TargetSection:Button({
+	Title = "Refresh Players",
+	Callback = function()
+		local names = GetPlayerNames()
+		if TargetDropdown and TargetDropdown.Refresh then
+			pcall(function() TargetDropdown:Refresh(names, true) end)
+		end
+	end,
+})
+TargetSection
